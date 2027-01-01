@@ -3,9 +3,7 @@
 #include<string>
 using namespace std;
 
-const int count=10;
-
-const int MAX_TOKEN=5;
+constexpr int MAX_TOKEN=5;
 
 class Book{
     private:
@@ -20,9 +18,8 @@ class Book{
         id=count;
     }
     public:
-    Book():Title(""),Author(""),is_borrowed(false),id(0){}
-    Book (const string &title,const string &author):Title(title),Author(author){
-        is_borrowed=false;
+    Book() : id(0),is_borrowed(false){}
+    Book (const string& title,const string& author):id(0),Title(title),Author(author),is_borrowed(false){
         Book_id();
     }
     bool borrow(){
@@ -43,7 +40,7 @@ class Book{
         return id;
     }
     void display_info()const{
-        cout<<left<<setw(10)<<get_id()<<left<<setw(10)<<get_Title()<<left<<setw(10)<<get_Author()<<left<<setw(10)<<(is_avaiable()?"TRUE":"FALSE")<<endl;
+        cout<<left<<setw(10)<<get_id()<<left<<setw(10)<<get_Title()<<left<<setw(10)<<get_Author()<<left<<setw(10)<<(is_available()?"TRUE":"FALSE")<<endl;
     }
         string get_Title()const{
         return Title;
@@ -51,7 +48,7 @@ class Book{
     string get_Author()const{
         return Author;
     }
-    bool is_avaiable()const{
+    bool is_available()const{
         if(is_borrowed){
             return false;
         }
@@ -85,14 +82,14 @@ class Library{
 
 
     public:
+    Library()=default;
     Library(const string& library_name):name(library_name){}
-    void add_book(const Book& book){
+    string add_book(const string& book_title,const string &auth_name){
+        Book book(book_title,auth_name);
         if(add(book)){
-            cout<<"Book added succesfully"<<endl;
+            return"Book added successfully";
         }
-        else{
-            cout<<"Book wasn't added "<<endl;
-        }
+        return "Book wasn't added ";
     }
     string borrow_book_id(int id){
         Book *book=find_by_id(id);
@@ -100,17 +97,19 @@ class Library{
             return "THE book is not present in the library!";
         }
         if(!book->borrow()){
-            cout<<"The book is already borrowed"<<endl;
+            return"The book is already borrowed";
         }
-        else{
-            return "BORROWED !";
-        }
+        return "BORROWED !";
     }
     string return_book_id(int id){
         Book* book=find_by_id(id);
         if(book==nullptr){
             return "The book is not present in the library!";
         }
+        if(book->return_book()){
+            return to_string(id)+" The book is returned";
+        }
+        return to_string(id)+" The book was never issued";
     }
     void list_books()const{
         cout<<left<<setw(10)<<"ID"<<left<<setw(10)<<"TITLE"<<left<<setw(10)<<"AUTHOR"<<left<<setw(10)<<"STATUS"<<endl;
@@ -118,7 +117,7 @@ class Library{
             books[i].display_info();
         }
     }
-    void search_by_author(const string auth_name)const{
+    void search_by_author(const string &auth_name)const{
         cout<<left<<setw(10)<<"ID"<<left<<setw(10)<<"TITLE"<<left<<setw(10)<<"AUTHOR"<<left<<setw(10)<<"STATUS"<<endl;
         for(int i=0;i<count;i++){
             if(auth_name==books[i].get_Author()){
@@ -129,29 +128,22 @@ class Library{
     }
 };
 
-int  tokenizer(string input,string tokens[]);
 
+int  tokenizer(const string &input,string tokens[]);
+int process_command(Library &library,string& message);
 int main(){
-    // Book b1("C++","Nothing");
-    // Book b3("C++","Nothing");
-    // Book b2("c--","hush");
-    // Library lib("Name");
-    // lib.add_book(b1);
-    // lib.add_book(b2);
-    // lib.add_book(b3);
-    // lib.search_by_author("Nothing");
-    // lib.list_books();
-    string tokens[MAX_TOKEN];
-    int token=tokenizer("what are your doing here \"in this class\" ",tokens);
-    cout<<"Tokens"<<token<<endl;
-    for(int i=0;i<token;i++){
-        cout<<tokens[i]<<endl;
+    Library lib;
+    string message;
+    int r_val=-1;
+    while(r_val!=0){
+        r_val=process_command(lib,message);
+        cout<<message<<endl;
     }
 
     return 0;
 }
 
-int tokenizer(string input,string tokens[]){
+int tokenizer(const string &input,string tokens[]){
     int token=0;
     for(size_t i=0;i<input.length();i++){
         if(input[i]==' '||input[i]=='\t'||input[i]=='\r'){
@@ -178,13 +170,13 @@ int tokenizer(string input,string tokens[]){
     return token;
 
 }
-void to_lower(string input){
+void to_lower(string& input){
     for(size_t i=0;i<input.length();i++){
-        input[i]=tolower(input[i]);
+        input[i]=static_cast<char>(tolower(static_cast<unsigned char>(input[i])));
     }
 }
 
-string process_cammand(Library &library){
+int process_command(Library &library,string &message){
     string input;
     string tokens[MAX_TOKEN];
     cout<<"Enter the command : "<<endl;
@@ -192,41 +184,62 @@ string process_cammand(Library &library){
     getline(cin,input);
     int token=tokenizer(input,tokens);
     if(token>MAX_TOKEN){
-        return "Invalid Input";
+        message= "Invalid Input";
+        return -1;
     }
     to_lower(tokens[0]);
     to_lower(tokens[1]);
-    if(tokens[0]!="lib"||tokens[0]!="library"){
-        return tokens[0]+" is not a known command";
+    if(tokens[0]!="lib"&&tokens[0]!="library"){
+        message= tokens[0]+" is not a known command";
+        return -1;
+    }
+    if(tokens[1]=="quit"){
+        message="Quiting!";
+        return 0;
     }
     if(token==2){
-        if(tokens[1]=="list"||"-l"){
+        if(tokens[1]=="list"){
             library.list_books();
+            message="Listing all the books";
+            return 1;
         }
-        else{
-            return tokens[1]+" Flag not known";
-        }
+        message=tokens[1]+" Flag not known";
+        return -1;
     }
     else if(token==3){
         if(tokens[1]=="init"){
             library=Library(tokens[2]);
+            message="Library "+tokens[2]+" created! ";
+            return 1;
         }
-        else if(tokens[1]=="-borrow"||tokens[1]!="-b"){
+        else if(tokens[1]=="borrow"){
             int id=stoi(tokens[2]);
-            return library.borrow_book_id(id);
+            message=library.borrow_book_id(id);
+            return 1;
         }
-        else if(tokens[1]=="-return"||"-r"){
+        else if(tokens[1]=="return"){
             int id=stoi(tokens[2]);
-            return library.return_book_id(id);
+            message=library.return_book_id(id);
+            return 1;
         }
-        else{
-            return tokens[1]+" Flag not known";
-        }
+        message=tokens[1]+" Flag not known";
+        return -1;
+
     }
-    else if(token=4){
-        if(tokens[1]=="add"||tokens[1]=="-a"){
-            library.add_book()
+    else if(token==4){
+        if(tokens[1]=="add"){
+            message=library.add_book(tokens[2],tokens[3]);
+            return 1;
         }
+        else if((tokens[1]=="list")&&(tokens[2]=="-author"||tokens[2]=="-a")){
+            library.search_by_author(tokens[3]);
+            message=" ";
+            return 1;
+        }
+        message=tokens[1]+" Flag not known";
+        return -1;
     }
+    message="Wrong input!";
+    return -1;
 
 }
